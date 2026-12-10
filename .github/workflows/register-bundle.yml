@@ -1,0 +1,59 @@
+name: Register Fold Cube bundle ID
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fold-cube-testflight
+  cancel-in-progress: false
+jobs:
+  register:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: testflight
+    timeout-minutes: 5
+    steps:
+      - name: Register or confirm the exact iOS identifier
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import { sign } from 'node:crypto';
+          const { ASC_KEY_ID: kid, ASC_ISSUER_ID: iss, ASC_PRIVATE_KEY: key } = process.env;
+          if (!kid || !iss || !key) throw new Error('Configure the Apple team key in the testflight environment.');
+          const enc = x => Buffer.from(JSON.stringify(x)).toString('base64url');
+          const now = Math.floor(Date.now() / 1000);
+          const token = [enc({ alg: 'ES256', kid, typ: 'JWT' }), enc({
+            iss, iat: now, exp: now + 300, aud: 'appstoreconnect-v1'
+          })].join('.');
+          const signature = sign('sha256', Buffer.from(token), { key, dsaEncoding: 'ieee-p1363' });
+          const headers = { Authorization: 'Bearer ' + token + '.' + signature.toString('base64url') };
+          const endpoint = 'https://api.appstoreconnect.apple.com/v1/bundleIds';
+          const identifier = 'com.shadmana.foldcube';
+          async function request(url, options = {}) {
+            const response = await fetch(url, { ...options, headers: {
+              ...headers, 'Content-Type': 'application/json'
+            }, redirect: 'error', signal: AbortSignal.timeout(20000) });
+            const payload = await response.json();
+            if (!response.ok) {
+              const codes = (payload.errors ?? []).map(e => String(e.code ?? '').replace(/[^A-Z0-9_.-]/gi, ''));
+              throw new Error('Apple API HTTP ' + response.status + ': ' + codes.join(', '));
+            }
+            return payload.data;
+          }
+          const params = new URLSearchParams({ 'filter[identifier]': identifier, 'fields[bundleIds]': 'identifier,platform' });
+          const existing = await request(endpoint + '?' + params);
+          const match = existing.find(item => item.attributes.identifier === identifier);
+          if (match) {
+            if (!['IOS', 'UNIVERSAL'].includes(match.attributes.platform)) throw new Error('Existing ID does not support iOS.');
+            console.log('Fold Cube bundle ID is already registered.');
+          } else {
+            const created = await request(endpoint, { method: 'POST', body: JSON.stringify({ data: {
+              type: 'bundleIds', attributes: { identifier, name: 'Fold Cube', platform: 'IOS' }
+            } }) });
+            if (created.attributes.identifier !== identifier) throw new Error('Apple returned an unexpected identifier.');
+            console.log('Registered Fold Cube bundle ID. Create the matching app record in App Store Connect before uploading.');
+          }
+          JS
