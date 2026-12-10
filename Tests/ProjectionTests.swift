@@ -39,3 +39,40 @@ final class ProjectionTests: XCTestCase {
         XCTAssertNil(panel.project(V3(0,0,0), from: V3(0,0,-0.35)))
     }
 }
+
+extension ProjectionTests {
+    func testTabletopSeamSharedByBothScreenPlanes() throws {
+        for opening in [90.0, 105, 115, 130, 170] {
+            let eye = TabletopPanel.viewer(V3(0, 0, 0.32), opening: opening)
+            for back in [true, false] {
+                let uv = try XCTUnwrap(TabletopPanel(back: back, opening: opening)
+                    .project(V3(0.025, 0, 0), from: eye))
+                XCTAssertEqual(uv.x, 0.025, accuracy: 1e-10)
+                XCTAssertEqual(uv.y, 0, accuracy: 1e-10)
+            }
+        }
+    }
+
+    func testTabletopFloorContactDoesNotSlideWithHead() throws {
+        let floor = TabletopPanel(back: false, opening: 115)
+        let foot = V3(0.012, 0, 0.038)
+        for x in [-0.09, 0, 0.09] {
+            let eye = TabletopPanel.viewer(V3(x, 0, 0.32), opening: 115)
+            let uv = try XCTUnwrap(floor.project(foot, from: eye))
+            XCTAssertEqual(uv.x, foot.x, accuracy: 1e-10)
+            XCTAssertEqual(uv.y, foot.z, accuracy: 1e-10)
+        }
+    }
+
+    func testTabletopShowsCubeOnBothPanelsAtReferenceAngle() throws {
+        let opening = 115.0
+        let eye = TabletopPanel.viewer(V3(0, 0, 0.32), opening: opening)
+        let floor = TabletopPanel(back: false, opening: opening)
+        let back = TabletopPanel(back: true, opening: opening)
+        let top = V3(0, 0.055, 0.025)
+        XCTAssertLessThan(try XCTUnwrap(floor.project(top, from: eye)).y, 0)
+        XCTAssertGreaterThan(try XCTUnwrap(back.project(top, from: eye)).y, 0)
+        let leaned = TabletopPanel.viewer(V3(0.07, 0, 0.32), opening: opening)
+        XCTAssertLessThan(try XCTUnwrap(back.project(top, from: leaned)).x, 0)
+    }
+}

@@ -13,7 +13,7 @@ struct FoldCubeApp: App {
 
 @MainActor
 final class EyeTracker: NSObject, ObservableObject {
-    static let home = V3(0, 0, 0.35)
+    static let home = V3(0, 0, 0.32)
     @Published private(set) var eye = EyeTracker.home
     @Published private(set) var enabled = false
     @Published private(set) var status = "Drag to look around"
@@ -57,7 +57,7 @@ final class EyeTracker: NSObject, ObservableObject {
     func calibrate() {
         center = nil
         eye = Self.home
-        status = "Look at the center of the screen"
+        status = "Look toward the upper screen"
     }
 
     private func consume(_ frame: ARFrame) {
@@ -96,43 +96,67 @@ struct StageView: View {
     @StateObject private var tracker = EyeTracker()
     @State private var manualEye = EyeTracker.home
     @State private var hingeDegrees: Double?
-    @State private var mockOpening = 90.0
+    @State private var mockOpening = 115.0
 
     @ViewBuilder
     var body: some View {
         if #available(iOS 27.1, *) {
-            stage.onHingeChange { _, current in hingeDegrees = current.hinge?.angle.degrees }
+            GeometryReader { proxy in
+                stage(division: proxy.reservedRegions(kind: .division).first?.frame)
+            }
+            .ignoresSafeArea()
+            .onHingeChange { _, current in hingeDegrees = current.hinge?.angle.degrees }
         } else {
-            stage
+            stage(division: nil)
         }
     }
 
-    private var stage: some View {
+    private func stage(division: CGRect?) -> some View {
+        let hasHardwareSeam = division.map { $0.width > $0.height } ?? false
         let angle = hingeDegrees ?? mockOpening
-        return ZStack(alignment: .bottom) {
-            Color(red: 0.025, green: 0.034, blue: 0.063).ignoresSafeArea()
+        let wrongPose = division != nil && !hasHardwareSeam
+        let ready = hasHardwareSeam && hingeDegrees != nil && (100...135).contains(angle)
+        return ZStack {
             Canvas { context, size in
-                StagePainter.draw(context, size: size,
-                    eye: tracker.enabled ? tracker.eye : manualEye, opening: angle)
+                StagePainter.draw(context, size: size, camera: tracker.enabled ? tracker.eye : manualEye,
+                                  opening: angle, hinge: hasHardwareSeam ? division : nil)
             }
-            .ignoresSafeArea()
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
                 guard !tracker.enabled else { return }
                 manualEye = V3(
                     min(0.14, max(-0.14, Double(value.translation.width) * 0.0009)),
-                    min(0.10, max(-0.10, -Double(value.translation.height) * 0.0009)), 0.35)
+                    min(0.10, max(-0.10, -Double(value.translation.height) * 0.0009)), 0.32)
             })
-            .accessibilityLabel("A cube projected over two folding screen panels")
+            .accessibilityLabel("A cube standing on the lower screen")
 
+            if wrongPose {
+                VStack(spacing: 10) {
+                    Image(systemName: "laptopcomputer").font(.largeTitle)
+                    Text("Turn it like a mini laptop").font(.headline)
+                    Text("Set one half on the table. The fold should run left to right.")
+                        .font(.subheadline)
+                }
+                .multilineTextAlignment(.center)
+                .padding(20)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18))
+                .padding(20)
+            }
+        }
+        .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 HStack {
-                    Text("FOLD CUBE").font(.system(.caption, design: .monospaced).bold())
+                    Text("TABLETOP").font(.system(.caption, design: .monospaced).bold())
                     Spacer()
                     Text(String(format: "%.0f°  %@", angle, hingeDegrees == nil ? "SIM" : "HINGE"))
                         .monospacedDigit()
+                        .foregroundStyle(ready ? Color.mint : Color.secondary)
                 }
-                HStack(spacing: 16) {
+                if !wrongPose && !ready {
+                    Text("Set one half flat and aim for 115°.").foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                HStack {
                     Text(tracker.status).foregroundStyle(.secondary)
                     Spacer()
                     if tracker.enabled {
@@ -140,13 +164,13 @@ struct StageView: View {
                         Button("Stop") { tracker.stop() }
                     } else {
                         Button("Center") { manualEye = EyeTracker.home }
-                        if tracker.supported {
+                        if tracker.supported && !wrongPose {
                             Button("Enable tracking") { Task { await tracker.start() } }
                         }
                     }
                 }
                 if hingeDegrees == nil {
-                    Slider(value: $mockOpening, in: 60...180, step: 1)
+                    Slider(value: $mockOpening, in: 85...155, step: 1)
                         .accessibilityLabel("Simulated hinge angle")
                 }
             }
@@ -154,10 +178,14 @@ struct StageView: View {
             .padding(12)
             .frame(maxWidth: 460)
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
-            .padding(12)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 22)
         }
         .onChange(of: phase) { _, state in
             if state == .background { tracker.stop() }
+        }
+        .onChange(of: wrongPose) { _, wrong in
+            if wrong { tracker.stop() }
         }
     }
 }

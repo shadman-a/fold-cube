@@ -23,6 +23,7 @@ targets:
           UISceneConfigurations: {}
         NSCameraUsageDescription: Fold Cube uses the front camera to move the cube with your viewpoint. Images are not saved or sent.
         UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
     settings:

@@ -29,3 +29,32 @@ public struct Panel {
         a.x * b.x + a.y * b.y + a.z * b.z
     }
 }
+
+/// Hinge along X; the lower screen is the floor at y = 0.
+public struct TabletopPanel {
+    public let up: V3
+    public let normal: V3
+
+    public init(back: Bool, opening: Double) {
+        let a = min(180, max(55, opening)) * .pi / 180
+        up = back ? V3(0, sin(a), cos(a)) : V3(0, 0, 1)
+        normal = back ? V3(0, -cos(a), sin(a)) : V3(0, 1, 0)
+    }
+
+    public func project(_ point: V3, from eye: V3) -> SIMD2<Double>? {
+        let ray = point - eye
+        let depth = Panel.dot(normal, eye)
+        let step = Panel.dot(normal, ray)
+        guard depth > 0.005, step < -0.000001 else { return nil }
+        let hit = eye - depth / step * ray
+        let uv = SIMD2(hit.x, Panel.dot(up, hit))
+        return uv.x.isFinite && uv.y.isFinite ? uv : nil
+    }
+
+    /// The camera moves with the upper panel, not with the lower screen.
+    public static func viewer(_ camera: V3, opening: Double) -> V3 {
+        let back = TabletopPanel(back: true, opening: opening)
+        let position = V3(camera.x, 0, 0) + (0.045 + camera.y) * back.up + camera.z * back.normal
+        return V3(position.x, max(0.135, position.y), max(0.13, position.z))
+    }
+}
