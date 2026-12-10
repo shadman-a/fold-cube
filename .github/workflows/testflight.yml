@@ -42,6 +42,9 @@ jobs:
             -destination 'generic/platform=iOS' -archivePath "$work/FoldCube.xcarchive" \
             "${auth[@]}" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+          plist="$work/FoldCube.xcarchive/Products/Applications/FoldCube.app/Info.plist"
+          build=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$plist")
+          test "$build" = "$GITHUB_RUN_NUMBER" || { echo "Unexpected archived build number: $build"; exit 1; }
           cat > "$work/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
