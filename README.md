@@ -4,7 +4,7 @@ A standalone, original iPhone Duo experiment: one cube projected from the viewer
 
 - **Drag** to move a simulated viewer. The hinge slider simulates a fold when no hardware hinge is available.
 - **Enable tracking** on a supported iPhone and look at the center; then lean side to side. Recenter after repositioning the phone. Tracking is single-viewer, opt-in, and stays on device. No camera frames or face data are saved or transmitted.
-- On Duo, the public iOS 27 hinge API feeds the projection. The model assumes a vertical, centered fold and approximates panel measurements and camera alignment. The convincing depth effect needs real Duo testing; the simulator only validates the UI and build.
+- On Duo, the public iOS 27.1+ hinge API feeds the projection. The model assumes a vertical, centered fold and approximates panel measurements and camera alignment. The convincing depth effect needs real Duo testing; the simulator only validates the UI and build.
 
 ## Build
 

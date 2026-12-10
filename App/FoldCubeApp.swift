@@ -70,7 +70,7 @@ final class EyeTracker: NSObject, ObservableObject {
         let scene = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .first { $0.activationState == .foregroundActive }
-        let view = frame.camera.viewMatrix(for: scene?.interfaceOrientation ?? .landscapeRight)
+        let view = frame.camera.viewMatrix(for: scene?.effectiveGeometry.interfaceOrientation ?? .landscapeRight)
         let midpoint = (face.leftEyeTransform.columns.3 + face.rightEyeTransform.columns.3) * 0.5
         let point = view * face.transform * midpoint
         let raw = V3(Double(point.x), Double(point.y), Double(-point.z))
@@ -98,7 +98,16 @@ struct StageView: View {
     @State private var hingeDegrees: Double?
     @State private var mockOpening = 90.0
 
+    @ViewBuilder
     var body: some View {
+        if #available(iOS 27.1, *) {
+            stage.onHingeChange { _, current in hingeDegrees = current.hinge?.angle.degrees }
+        } else {
+            stage
+        }
+    }
+
+    private var stage: some View {
         let angle = hingeDegrees ?? mockOpening
         ZStack(alignment: .bottom) {
             Color(red: 0.025, green: 0.034, blue: 0.063).ignoresSafeArea()
@@ -147,7 +156,6 @@ struct StageView: View {
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
             .padding(12)
         }
-        .onHingeChange { _, current in hingeDegrees = current.hinge?.angle.degrees }
         .onChange(of: phase) { _, state in
             if state == .background { tracker.stop() }
         }
