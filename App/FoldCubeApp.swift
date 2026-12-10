@@ -109,7 +109,7 @@ struct StageView: View {
 
     private var stage: some View {
         let angle = hingeDegrees ?? mockOpening
-        ZStack(alignment: .bottom) {
+        return ZStack(alignment: .bottom) {
             Color(red: 0.025, green: 0.034, blue: 0.063).ignoresSafeArea()
             Canvas { context, size in
                 StagePainter.draw(context, size: size,
