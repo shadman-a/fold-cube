@@ -21,3 +21,7 @@ Pick your signing team in Xcode to run on hardware. Change the bundle identifier
 ## How it works
 
 The crease is the vertical axis. Each panel is rotated by half the angle from flat. For every cube and grid vertex, cast a ray from the midpoint between the viewer's eyes to that vertex and intersect it with both physical panel planes. Draw the projections into the corresponding clipped halves of a SwiftUI Canvas. This is head-coupled perspective, not a true hologram.
+
+## Internal TestFlight
+
+The manual **Upload Fold Cube to TestFlight** workflow only runs on main. It requires an Apple Developer team that permits cloud signing and a Fold Cube app record with the matching bundle ID. Set up a GitHub `testflight` environment restricted to main before adding credentials. Put the Apple team ID in the `APPLE_TEAM_ID` environment variable and the App Store Connect team API key details in `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_PRIVATE_KEY` environment secrets. Never commit or paste those values into an issue. The signed archive is sent directly to Apple, not uploaded as a GitHub artifact. Once Apple processes it, add the build and your account to an internal TestFlight group.
