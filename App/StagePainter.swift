@@ -14,14 +14,16 @@ enum StagePainter {
         let seam = min(size.height * 0.8, max(size.height * 0.2, hinge?.midY ?? size.height / 2))
         let scale = min(size.height / 0.144, size.width / 0.115)
         let centerX = size.width / 2
-        let a = 0.027
+        // Leave room below the projected silhouette for the tabletop controls.
+        let a = 0.018
+        let floorDepth = 0.025
         let yaw = 0.47
         func rotate(_ p: V3) -> V3 {
             V3(p.x * cos(yaw) + p.z * sin(yaw), p.y, -p.x * sin(yaw) + p.z * cos(yaw))
         }
         let corners = [V3(-a,-a,-a), V3(a,-a,-a), V3(a,a,-a), V3(-a,a,-a),
                        V3(-a,-a,a), V3(a,-a,a), V3(a,a,a), V3(-a,a,a)]
-        let vertices = corners.map { rotate($0) + V3(0, a + 0.001, 0.038) }
+        let vertices = corners.map { rotate($0) + V3(0, a, floorDepth) }
 
         for back in [true, false] {
             let panel = TabletopPanel(back: back, opening: opening)
@@ -45,8 +47,8 @@ enum StagePainter {
                 return CGPoint(x: centerX + CGFloat(uv.x) * scale,
                                y: seam + (back ? -1 : 1) * CGFloat(uv.y) * scale)
             }
-            if !back, let p = project(V3(0,0,0.040)) {
-                let r = 0.034 * scale
+            if !back, let p = project(V3(0, 0, floorDepth)) {
+                let r = (a * 1.32) * scale
                 layer.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r * 0.68,
                                                   width: 2 * r, height: 1.36 * r)),
                            with: .color(.black.opacity(0.55)))
