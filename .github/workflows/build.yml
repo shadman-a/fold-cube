@@ -1,0 +1,27 @@
+name: Build Fold Cube
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build unsigned iOS Simulator app
+        run: |
+          set -o pipefail
+          xcodebuild -project FoldCube.xcodeproj -scheme FoldCube \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/FoldCube" CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FoldCube-Simulator
+          path: ${{ runner.temp }}/FoldCube/Build/Products/Debug-iphonesimulator/FoldCube.app
+          if-no-files-found: error

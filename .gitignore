@@ -1,0 +1,5 @@
+.build/
+DerivedData/
+FoldCube.xcodeproj/
+Generated/
+.DS_Store

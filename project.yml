@@ -1,0 +1,36 @@
+name: FoldCube
+options:
+  deploymentTarget:
+    iOS: "27.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+targets:
+  FoldCube:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Core
+    info:
+      path: Generated/Info.plist
+      properties:
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations: {}
+        NSCameraUsageDescription: Fold Cube uses the front camera to move the cube with your viewpoint. Images are not saved or sent.
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.shadmana.foldcube
+        TARGETED_DEVICE_FAMILY: "1"
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: "0.1.0"
+schemes:
+  FoldCube:
+    build:
+      targets:
+        FoldCube: all
