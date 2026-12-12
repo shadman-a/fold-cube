@@ -8,7 +8,7 @@ enum StagePainter {
     static let colors: [Color] = [.blue, .cyan, .indigo, .blue, .mint, .teal]
 
     static func draw(_ context: GraphicsContext, size: CGSize, camera: V3,
-                     opening: Double, hinge: CGRect?, occlusions: [CGRect]) {
+                     opening: Double, hinge: CGRect?, occlusions: [CGRect], avatar: AvatarMotion?) {
         guard size.width > 1, size.height > 1 else { return }
         let stage = FoldedStage(opening: opening,
                                 split: Double((hinge?.midY ?? size.height / 2) / size.height))
@@ -66,6 +66,11 @@ enum StagePainter {
                 shadow.closeSubpath()
                 layer.fill(shadow, with: .color(.black.opacity(0.55)))
             }
+            if let avatar {
+                AvatarPainter.draw(layer, at: floorDepth, motion: avatar, project: project)
+                continue
+            }
+
             for (i, indices) in faces.enumerated() {
                 let center = indices.map { vertices[$0] }.reduce(V3.zero, +) / 4
                 guard Panel.dot(rotate(normals[i]), eye - center) > 0 else { continue }

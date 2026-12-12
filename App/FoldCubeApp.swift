@@ -15,6 +15,7 @@ struct FoldCubeApp: App {
 final class EyeTracker: NSObject, ObservableObject {
     static let home = V3(0, 0, 0.32)
     @Published private(set) var eye = EyeTracker.home
+    @Published private(set) var expression = AvatarMotion()
     @Published private(set) var enabled = false
     @Published private(set) var status = "Drag to look around"
     private let session = ARSession()
@@ -23,6 +24,8 @@ final class EyeTracker: NSObject, ObservableObject {
     private var lastFrame: TimeInterval = 0
 
     var supported: Bool { ARFaceTrackingConfiguration.isSupported }
+
+    var captureExpressions = false
 
     func start() async {
         guard supported else { return }
@@ -49,6 +52,7 @@ final class EyeTracker: NSObject, ObservableObject {
         session.pause()
         session.delegate = nil
         enabled = false
+        expression = AvatarMotion()
         center = nil
         eye = Self.home
         status = "Drag to look around"
@@ -64,7 +68,10 @@ final class EyeTracker: NSObject, ObservableObject {
         guard enabled, frame.timestamp - lastFrame >= 1.0 / 30.0 else { return }
         lastFrame = frame.timestamp
         guard let face = frame.anchors.compactMap({ $0 as? ARFaceAnchor }).first(where: { $0.isTracked }) else {
-            if status != "Face not in view" { status = "Face not in view" }
+            if status != "Face not in view" {
+                status = "Face not in view"
+                expression = AvatarMotion()
+            }
             return
         }
         let scene = UIApplication.shared.connectedScenes
@@ -80,6 +87,18 @@ final class EyeTracker: NSObject, ObservableObject {
         let goal = V3(min(0.15, max(-0.15, delta.x)), min(0.10, max(-0.10, delta.y)),
                       min(0.75, max(0.22, raw.z)))
         eye += (goal - eye) * 0.32
+        if captureExpressions {
+            let values = face.blendShapes
+            func value(_ key: ARFaceAnchor.BlendShapeLocation) -> Double {
+                values[key]?.doubleValue ?? 0
+            }
+            var updated = expression
+            updated.follow(AvatarMotion(jaw: value(.jawOpen), blinkLeft: value(.eyeBlinkLeft),
+                                        blinkRight: value(.eyeBlinkRight),
+                                        smile: (value(.mouthSmileLeft) + value(.mouthSmileRight)) * 0.5,
+                                        brow: value(.browInnerUp)))
+            expression = updated
+        }
         if status != "Tracking • stays on device" { status = "Tracking • stays on device" }
     }
 }
@@ -97,6 +116,7 @@ struct StageView: View {
     @State private var manualEye = EyeTracker.home
     @State private var hingeDegrees: Double?
     @State private var mockOpening = 115.0
+    @State private var showAvatar = false
 
     @ViewBuilder
     var body: some View {
@@ -121,7 +141,8 @@ struct StageView: View {
             Canvas { context, size in
                 StagePainter.draw(context, size: size, camera: tracker.enabled ? tracker.eye : manualEye,
                                   opening: angle, hinge: hasHardwareSeam ? division : nil,
-                                  occlusions: hasHardwareSeam ? occlusions : [])
+                                  occlusions: hasHardwareSeam ? occlusions : [],
+                                  avatar: showAvatar ? tracker.expression : nil)
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in
@@ -130,7 +151,7 @@ struct StageView: View {
                     min(0.14, max(-0.14, Double(value.translation.width) * 0.0009)),
                     min(0.10, max(-0.10, -Double(value.translation.height) * 0.0009)), 0.32)
             })
-            .accessibilityLabel("A cube standing on the lower screen")
+            .accessibilityLabel(showAvatar ? "Holographic avatar" : "A cube standing on the lower screen")
 
             if wrongPose {
                 VStack(spacing: 10) {
@@ -148,7 +169,12 @@ struct StageView: View {
         .overlay(alignment: .bottom) {
             VStack(spacing: 8) {
                 HStack {
-                    Text("TABLETOP").font(.system(.caption, design: .monospaced).bold())
+                    Picker("Stage object", selection: $showAvatar) {
+                        Text("Cube").tag(false)
+                        Text("Avatar").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 180)
                     Spacer()
                     Text(String(format: "%.0f°  %@", angle, hingeDegrees == nil ? "SIM" : "HINGE"))
                         .monospacedDigit()
@@ -159,7 +185,8 @@ struct StageView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 HStack {
-                    Text(tracker.status).foregroundStyle(.secondary)
+                    Text(showAvatar && !tracker.enabled ? "Enable tracking to mirror your face" : tracker.status)
+                        .foregroundStyle(.secondary)
                     Spacer()
                     if tracker.enabled {
                         Button("Recenter") { tracker.calibrate() }
@@ -182,6 +209,9 @@ struct StageView: View {
             .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
             .padding(.horizontal, 12)
             .padding(.bottom, 22)
+        }
+        .onChange(of: showAvatar) { _, active in
+            tracker.captureExpressions = active
         }
         .onChange(of: phase) { _, state in
             if state == .background { tracker.stop() }

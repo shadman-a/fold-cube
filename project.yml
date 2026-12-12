@@ -12,6 +12,8 @@ targets:
     sources:
       - App
       - Core
+      - path: ThirdParty/Ghostlight-MIT.txt
+        buildPhase: resources
     info:
       path: Generated/Info.plist
       properties:
@@ -23,7 +25,7 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
           UISceneConfigurations: {}
-        NSCameraUsageDescription: Fold Cube uses the front camera to move the cube with your viewpoint. Images are not saved or sent.
+        NSCameraUsageDescription: Fold Cube uses the front camera to track your viewpoint and animate the avatar. Your camera images and face tracking data stay on this device.
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft

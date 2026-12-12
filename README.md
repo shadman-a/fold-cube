@@ -2,6 +2,7 @@
 
 A standalone, original iPhone Duo experiment: one cube projected from the viewer's position onto two screen planes. Inspired by [Dino Ignacio's Duo-Gram demo](https://www.reddit.com/r/iPhoneDuo/comments/1yfptrg/check_out_this_prototype_of_my_new_app_that_makes/). No source code or art from Duo-Gram is used.
 
+- **Avatar** is an optional procedural 3D bust that mirrors blinks, smiles, brow raises, and jaw motion with tracking enabled. It is not a photo of your face, and it does not import custom models.
 - **Drag** to move a simulated viewer. The hinge slider simulates a fold when no hardware hinge is available.
 - **Enable tracking** on a supported iPhone and look toward the upper screen; then lean side to side. Recenter after repositioning the phone. Tracking is single-viewer, opt-in, and stays on device. No camera frames or face data are saved or transmitted.
 - On Duo (iOS 27.1+), place the lower half flat like a mini laptop, with the hinge running left to right. Aim for roughly 115°. The screen shows HINGE when it receives the live angle, or SIM if it falls back to the slider. The device reports the seam location; the camera occlusion helps align tracking when the device exposes it. The simulator cannot validate the optical effect.
