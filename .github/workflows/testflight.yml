@@ -34,6 +34,8 @@ jobs:
           umask 077
           printf '%s\n' "$ASC_PRIVATE_KEY" > "$work/AuthKey.p8"
           unset ASC_PRIVATE_KEY
+          next_build="$(python3 scripts/testflight-verify.py preflight "$work/AuthKey.p8")"
+          echo "Reserved Fold Cube build $next_build after checking Apple."
           auth=(-allowProvisioningUpdates
             -authenticationKeyPath "$work/AuthKey.p8"
             -authenticationKeyID "$ASC_KEY_ID"
@@ -41,10 +43,10 @@ jobs:
           xcodebuild -project FoldCube.xcodeproj -scheme FoldCube -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$work/FoldCube.xcarchive" \
             "${auth[@]}" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
-            CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" archive
+            CURRENT_PROJECT_VERSION="$next_build" archive
           plist="$work/FoldCube.xcarchive/Products/Applications/FoldCube.app/Info.plist"
           build=$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$plist")
-          test "$build" = "$GITHUB_RUN_NUMBER" || { echo "Unexpected archived build number: $build"; exit 1; }
+          test "$build" = "$next_build" || { echo "Unexpected archived build number: $build"; exit 1; }
           cat > "$work/ExportOptions.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -61,3 +63,5 @@ jobs:
           PLIST
           xcodebuild -exportArchive -archivePath "$work/FoldCube.xcarchive" \
             -exportOptionsPlist "$work/ExportOptions.plist" -exportPath "$work/export" "${auth[@]}"
+          marketing_version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$plist")
+          python3 scripts/testflight-verify.py deliver "$work/AuthKey.p8" "$marketing_version" "$build"
