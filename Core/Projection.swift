@@ -58,3 +58,48 @@ public struct TabletopPanel {
         return V3(position.x, max(0.135, position.y), max(0.13, position.z))
     }
 }
+
+/// Physical dimensions, normalized split, and panel-basis camera transform adapted
+/// from Ghostlight's FoldedStageGeometry (Nyllon LLC, MIT; see ThirdParty).
+struct FoldedStage {
+    static let width = 0.11093
+    static let height = 0.15772
+    let opening: Double
+    let split: Double
+
+    init(opening: Double, split: Double) {
+        self.opening = min(165, max(75, opening.isFinite ? opening : 115))
+        self.split = min(0.75, max(0.25, split.isFinite ? split : 0.5))
+    }
+
+    var wallHeight: Double { Self.height * split }
+    var floorDepth: Double { Self.height * (1 - split) }
+    var cubeDepth: Double { floorDepth * 0.42 }
+
+    func viewer(_ camera: V3, lensFraction: SIMD2<Double>?) -> V3 {
+        let back = TabletopPanel(back: true, opening: opening)
+        let lens = lensFraction.flatMap { fraction in
+            (0...1).contains(fraction.x) && (0..<split).contains(fraction.y) ? fraction : nil
+        }
+        let cameraX = ((lens?.x ?? 0.5) - 0.5) * Self.width
+        let lensHeight = lens.map { (split - $0.y) * Self.height } ?? (wallHeight * 0.92)
+        let sample = camera.x.isFinite && camera.y.isFinite && camera.z.isFinite
+            ? camera : V3(0, 0, 0.32)
+        var eye = V3(cameraX + sample.x, 0, 0)
+            + (lensHeight + sample.y) * back.up
+            + max(0.14, sample.z) * back.normal
+        eye.y = max(0.09, eye.y)
+        let missingWallClearance = 0.14 - Panel.dot(back.normal, eye)
+        if missingWallClearance > 0 {
+            // Push forward along the floor, preserving floor clearance at acute angles.
+            eye.z += missingWallClearance / back.normal.z
+        }
+        return eye
+    }
+
+    /// The panels share the same horizontal metric and the same hinge origin.
+    func screenPoint(_ uv: SIMD2<Double>, back: Bool, width: Double, height: Double) -> SIMD2<Double> {
+        SIMD2(width * (0.5 + uv.x / Self.width),
+              height * (split + (back ? -1 : 1) * uv.y / Self.height))
+    }
+}

@@ -102,16 +102,17 @@ struct StageView: View {
     var body: some View {
         if #available(iOS 27.1, *) {
             GeometryReader { proxy in
-                stage(division: proxy.reservedRegions(kind: .division).first?.frame)
+                stage(division: proxy.reservedRegions(kind: .division).first?.frame,
+                      occlusions: proxy.reservedRegions(kind: .occlusion, options: []).map { $0.frame })
             }
             .ignoresSafeArea()
             .onHingeChange { _, current in hingeDegrees = current.hinge?.angle.degrees }
         } else {
-            stage(division: nil)
+            stage(division: nil, occlusions: [])
         }
     }
 
-    private func stage(division: CGRect?) -> some View {
+    private func stage(division: CGRect?, occlusions: [CGRect]) -> some View {
         let hasHardwareSeam = division.map { $0.width > $0.height } ?? false
         let angle = hingeDegrees ?? mockOpening
         let wrongPose = division != nil && !hasHardwareSeam
@@ -119,7 +120,8 @@ struct StageView: View {
         return ZStack {
             Canvas { context, size in
                 StagePainter.draw(context, size: size, camera: tracker.enabled ? tracker.eye : manualEye,
-                                  opening: angle, hinge: hasHardwareSeam ? division : nil)
+                                  opening: angle, hinge: hasHardwareSeam ? division : nil,
+                                  occlusions: hasHardwareSeam ? occlusions : [])
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0).onChanged { value in

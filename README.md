@@ -4,7 +4,7 @@ A standalone, original iPhone Duo experiment: one cube projected from the viewer
 
 - **Drag** to move a simulated viewer. The hinge slider simulates a fold when no hardware hinge is available.
 - **Enable tracking** on a supported iPhone and look toward the upper screen; then lean side to side. Recenter after repositioning the phone. Tracking is single-viewer, opt-in, and stays on device. No camera frames or face data are saved or transmitted.
-- On Duo (iOS 27.1+), place the lower half flat like a mini laptop, with the hinge running left to right. Aim for roughly 115°. The screen shows HINGE when it receives the live angle, or SIM if it falls back to the slider. The device reports the seam location; the model still approximates panel measurements and camera alignment. The simulator cannot validate the optical effect.
+- On Duo (iOS 27.1+), place the lower half flat like a mini laptop, with the hinge running left to right. Aim for roughly 115°. The screen shows HINGE when it receives the live angle, or SIM if it falls back to the slider. The device reports the seam location; the camera occlusion helps align tracking when the device exposes it. The simulator cannot validate the optical effect.
 
 ## Build
 
@@ -21,6 +21,8 @@ Pick your signing team in Xcode to run on hardware. Change the bundle identifier
 ## How it works
 
 The lower panel is the floor; the upper panel and the camera pivot around the horizontal crease. Cast rays from the tracked midpoint between the eyes through the cube vertices and intersect those rays with each panel plane. Draw the projections into the corresponding clipped halves of a SwiftUI Canvas. This is head-coupled perspective, not a true hologram.
+
+Physical panel calibration and the receding floor are adapted from [Ghostlight](https://github.com/NYLLON-SOFTWARE/ghostlight/tree/2d0fac1034f6ccdf5c0c8e05f8cc87464d3ea4c6). See [Nyllon LLC’s MIT notice](ThirdParty/Ghostlight-MIT.txt). Fold Cube retains its own Canvas renderer and artwork.
 
 ## Internal TestFlight
 

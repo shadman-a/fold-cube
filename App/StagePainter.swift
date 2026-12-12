@@ -8,15 +8,17 @@ enum StagePainter {
     static let colors: [Color] = [.blue, .cyan, .indigo, .blue, .mint, .teal]
 
     static func draw(_ context: GraphicsContext, size: CGSize, camera: V3,
-                     opening: Double, hinge: CGRect?) {
+                     opening: Double, hinge: CGRect?, occlusions: [CGRect]) {
         guard size.width > 1, size.height > 1 else { return }
-        let eye = TabletopPanel.viewer(camera, opening: opening)
-        let seam = min(size.height * 0.8, max(size.height * 0.2, hinge?.midY ?? size.height / 2))
-        let scale = min(size.height / 0.144, size.width / 0.115)
-        let centerX = size.width / 2
-        // Leave room below the projected silhouette for the tabletop controls.
-        let a = 0.018
-        let floorDepth = 0.025
+        let stage = FoldedStage(opening: opening,
+                                split: Double((hinge?.midY ?? size.height / 2) / size.height))
+        let seam = size.height * CGFloat(stage.split)
+        let lens = occlusions.first { $0.midY > 0 && $0.midY < seam }
+            .map { SIMD2(Double($0.midX / size.width), Double($0.midY / size.height)) }
+        let eye = stage.viewer(camera, lensFraction: lens)
+        // Keep the sculpture compact even if the two viewports are uneven.
+        let a = min(0.016, stage.floorDepth * 0.23)
+        let floorDepth = stage.cubeDepth
         let yaw = 0.47
         func rotate(_ p: V3) -> V3 {
             V3(p.x * cos(yaw) + p.z * sin(yaw), p.y, -p.x * sin(yaw) + p.z * cos(yaw))
@@ -26,32 +28,43 @@ enum StagePainter {
         let vertices = corners.map { rotate($0) + V3(0, a, floorDepth) }
 
         for back in [true, false] {
-            let panel = TabletopPanel(back: back, opening: opening)
+            let panel = TabletopPanel(back: back, opening: stage.opening)
             let bounds = CGRect(x: 0, y: back ? 0 : seam, width: size.width,
                                 height: back ? seam : size.height - seam)
             var layer = context
             layer.clip(to: Path(bounds))
             layer.fill(Path(bounds), with: .color(back ? Color(red: 0.045, green: 0.063, blue: 0.11) :
                                                           Color(red: 0.023, green: 0.038, blue: 0.064)))
-            var dots = Path()
-            let spacing = max(12, scale * 0.007)
-            for y in stride(from: bounds.minY + spacing / 2, to: bounds.maxY, by: spacing) {
-                for x in stride(from: spacing / 2, to: bounds.maxX, by: spacing) {
-                    dots.addEllipse(in: CGRect(x: x - 1, y: y - 1, width: 2, height: 2))
-                }
-            }
-            layer.fill(dots, with: .color(.cyan.opacity(back ? 0.32 : 0.44)))
-
             func project(_ p: V3) -> CGPoint? {
                 guard let uv = panel.project(p, from: eye) else { return nil }
-                return CGPoint(x: centerX + CGFloat(uv.x) * scale,
-                               y: seam + (back ? -1 : 1) * CGFloat(uv.y) * scale)
+                let px = stage.screenPoint(uv, back: back, width: Double(size.width),
+                                           height: Double(size.height))
+                return CGPoint(x: CGFloat(px.x), y: CGFloat(px.y))
             }
-            if !back, let p = project(V3(0, 0, floorDepth)) {
-                let r = (a * 1.32) * scale
-                layer.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r * 0.68,
-                                                  width: 2 * r, height: 1.36 * r)),
-                           with: .color(.black.opacity(0.55)))
+            // One shared floor extends behind the physical crease, rather than
+            // drawing two unrelated screen-space patterns.
+            var dots = Path()
+            for row in -26...13 {
+                for col in -12...12 {
+                    guard let p = project(V3(Double(col) * 0.007, 0, Double(row) * 0.007)),
+                          bounds.insetBy(dx: -2, dy: -2).contains(p) else { continue }
+                    let d: CGFloat = row < 0 ? 1.4 : 2.0
+                    dots.addEllipse(in: CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d))
+                }
+            }
+            layer.fill(dots, with: .color(.cyan.opacity(back ? 0.30 : 0.44)))
+
+            if !back {
+                var shadow = Path()
+                for i in 0..<40 {
+                    let angle = Double(i) * 2 * .pi / 40
+                    let radius = a * 1.39
+                    guard let p = project(V3(cos(angle) * radius, 0,
+                                             floorDepth + sin(angle) * radius)) else { continue }
+                    if i == 0 { shadow.move(to: p) } else { shadow.addLine(to: p) }
+                }
+                shadow.closeSubpath()
+                layer.fill(shadow, with: .color(.black.opacity(0.55)))
             }
             for (i, indices) in faces.enumerated() {
                 let center = indices.map { vertices[$0] }.reduce(V3.zero, +) / 4

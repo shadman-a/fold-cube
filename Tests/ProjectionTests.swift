@@ -76,3 +76,49 @@ extension ProjectionTests {
         XCTAssertLessThan(try XCTUnwrap(back.project(top, from: leaned)).x, 0)
     }
 }
+
+extension ProjectionTests {
+    func testPhysicalViewportCornersAndSharedSeam() {
+        let stage = FoldedStage(opening: 115, split: 0.46)
+        let w = 938.0
+        let h = 1335.0
+        let topLeft = stage.screenPoint(SIMD2(-FoldedStage.width / 2, stage.wallHeight),
+                                        back: true, width: w, height: h)
+        let lowerRight = stage.screenPoint(SIMD2(FoldedStage.width / 2, stage.floorDepth),
+                                           back: false, width: w, height: h)
+        XCTAssertEqual(topLeft.x, 0, accuracy: 1e-10)
+        XCTAssertEqual(topLeft.y, 0, accuracy: 1e-10)
+        XCTAssertEqual(lowerRight.x, w, accuracy: 1e-10)
+        XCTAssertEqual(lowerRight.y, h, accuracy: 1e-10)
+        let crease = SIMD2(0.021, 0.0)
+        XCTAssertEqual(stage.screenPoint(crease, back: true, width: w, height: h),
+                       stage.screenPoint(crease, back: false, width: w, height: h))
+    }
+
+    func testLensOffsetsAndSafeEyeClearances() {
+        for angle in [75.0, 90, 113, 135, 165] {
+            let stage = FoldedStage(opening: angle, split: 0.46)
+            let sample = V3(0, -0.10, 0.05)
+            let eye = stage.viewer(sample, lensFraction: SIMD2(0.58, 0.03))
+            let centered = stage.viewer(sample, lensFraction: SIMD2(0.5, 0.03))
+            XCTAssertEqual(eye.x - centered.x, 0.08 * FoldedStage.width, accuracy: 1e-10)
+            XCTAssertGreaterThanOrEqual(eye.y, 0.09)
+            XCTAssertGreaterThanOrEqual(Panel.dot(TabletopPanel(back: true, opening: angle).normal, eye),
+                                        0.14 - 1e-10)
+            XCTAssertEqual(stage.viewer(sample, lensFraction: SIMD2(0.6, 0.8)),
+                           stage.viewer(sample, lensFraction: nil))
+        }
+    }
+
+    func testSharedFloorStaysPlanted() throws {
+        let stage = FoldedStage(opening: 113, split: 0.51)
+        let floor = TabletopPanel(back: false, opening: stage.opening)
+        let foot = V3(0.01, 0, stage.cubeDepth)
+        for x in [-0.08, 0.0, 0.08] {
+            let eye = stage.viewer(V3(x, 0, 0.32), lensFraction: SIMD2(0.52, 0.03))
+            let onScreen = try XCTUnwrap(floor.project(foot, from: eye))
+            XCTAssertEqual(onScreen.x, foot.x, accuracy: 1e-10)
+            XCTAssertEqual(onScreen.y, foot.z, accuracy: 1e-10)
+        }
+    }
+}
